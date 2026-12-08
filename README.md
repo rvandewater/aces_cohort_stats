@@ -129,6 +129,7 @@ file from a dataset with access restrictions.
 | `splits`: `tuning`               | 235 / 200, outcome suppressed      | 233 / 200, 19 positives, 0.0815    |
 | `time`: 2014                     | 1065 / 930, 80 positives, 0.0751   | 1064 / 929, 79 positives, 0.0742   |
 | `age`: `30-39`                   | 140 / 125, outcome suppressed      | 142 / 127, 2 positives, 0.0141     |
+| `age`: `50-59`                   | 350 / 315, outcome suppressed      | 348 / 313, 17 positives, 0.0489    |
 | `age`: `70-79`                   | 525 / 445, 45 positives, 0.0865    | 524 / 445, 47 positives, 0.0897    |
 | `age`: `0-17`                    | suppressed                         | 2 / 2, 0 positives, 0.0            |
 | `age`: `18-29`                   | 120 / 115, outcome suppressed      | 120 / 115, 1 positive, 0.0083      |
@@ -137,19 +138,22 @@ file from a dataset with access restrictions.
 | `sex`: `female`                  | suppressed                         | 895 / 772, 71 positives, 0.0793    |
 | `sex`: `<other>`                 | suppressed                         | 1 / 1, 1 positive, 1.0             |
 | Quantiles (age, history, volume) | p5, p25, p50, p75, p95             | also p1 and p99                    |
-| `quality`: samples without birth | 5                                  | 3                                  |
+| `quality`: samples without birth | withheld (between 1 and 19)        | 3                                  |
 
 Cells are samples / subjects. What the protections did (numbers refer to the contract above):
 
 - **Rounding (5).** Every count is a multiple of 5 and prevalence is the ratio of the rounded counts, so the
   headline prevalence moves from 0.0716 to 0.0724. The comparison policy below is far wider than that.
-- **Small cells (2).** The 2 subjects under 18 and the 1 subject with no mapped sex are dropped.
+- **Small cells and counts (2).** The 2 subjects under 18 and the 1 subject with no mapped sex are
+  dropped, and so is the count of samples with no birth date (3), which is named under
+  `quality.<suppressed>` instead.
 - **No recovery by subtraction (4).** Hiding one cell is not enough when totals are published, so the
-  next-smallest cell is hidden with it. That removes `90+` (82 subjects) and `female` (772 subjects), and
-  withholds the outcome of `tuning` together with that of `held_out`. This is the main cost of the
-  protections on a cohort of this size.
-- **Small outcomes (3).** `held_out` has 11 positive samples, but they come from 9 subjects, under the
-  floor of 10.
+  next-smallest cell is hidden with it. That removes `90+` (82 subjects) and `female` (772 subjects).
+- **Small outcomes (3).** Positives and prevalence need 20 subjects with a positive sample and 20 with a
+  negative one. `held_out` (9 subjects with a positive sample), `tuning` (17) and every age bin under 60
+  (at most 17) fall short, so among the splits only `train` reports its outcome. This is the main cost of
+  the protections on a cohort of this size: with a 7% outcome, a cell needs roughly 300 subjects before
+  its prevalence can be shown.
 - **Tails (6).** p1 and p99 need 20 observations beyond them on each side, which 2,206 samples do not give.
 
 With the floors off, every cell reports its outcome, whether that is 0, 1 or anything between: the one

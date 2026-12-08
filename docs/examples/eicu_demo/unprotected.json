@@ -1,5 +1,4 @@
 {
-  "meds_cohort_stats_version": "0.0.1.dev5+gbf6da4bc8.d20261208",
   "age_at_prediction": {
     "by_bin": {
       "0-17": {
@@ -129,7 +128,7 @@
       "present": true
     }
   },
-  "extracted_at": "2026-12-08T15:24:40+00:00",
+  "extracted_at": "2026-12-08T15:51:31+00:00",
   "history": {
     "days": {
       "mean": 2.66,
@@ -201,6 +200,7 @@
     },
     "n_label_shards": 4
   },
+  "meds_cohort_stats_version": "0.0.1.dev7+gc1811aad0.d20261208",
   "per_subject": {
     "n_samples": {
       "mean": 1.15,
