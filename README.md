@@ -110,8 +110,11 @@ extract_ACES_cohort_stats labels/ meds/ -o unprotected.json --task-config task.y
 	--min-cell-size 1 --min-outcome-cell-size 1 --min-numeric-cell-size 1 --min-cohort-size 1 --round-counts 1
 ```
 
-The second column can be shown because the demo is open data. Never publish such a file from a dataset with
-access restrictions.
+The two outputs are in [`docs/examples/eicu_demo`](docs/examples/eicu_demo):
+[`default.json`](docs/examples/eicu_demo/default.json) and
+[`unprotected.json`](docs/examples/eicu_demo/unprotected.json). Each records the thresholds it was extracted
+with in its `config` block. The second one can be shown because the demo is open data. Never publish such a
+file from a dataset with access restrictions.
 
 | Field                            | Defaults                           | Floors and rounding off            |
 | -------------------------------- | ---------------------------------- | ---------------------------------- |
