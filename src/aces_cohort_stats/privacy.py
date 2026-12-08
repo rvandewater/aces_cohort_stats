@@ -232,6 +232,14 @@ def outcome_reportable(raw: Mapping[str, int], cfg: ExtractConfig) -> bool:
         True
         >>> outcome_reportable({"n_subjects_with_positive": 40, "n_subjects_with_negative": 0}, cfg)
         False
+
+        A one-sided outcome is withheld even at a floor of 1. Only a floor of 0 reports it:
+
+        >>> one_sided = {"n_subjects_with_positive": 0, "n_subjects_with_negative": 2}
+        >>> outcome_reportable(one_sided, ExtractConfig(min_outcome_cell_size=1))
+        False
+        >>> outcome_reportable(one_sided, ExtractConfig(min_outcome_cell_size=0))
+        True
     """
     return min(raw["n_subjects_with_positive"], raw["n_subjects_with_negative"]) >= cfg.min_outcome_cell_size
 
@@ -266,6 +274,14 @@ def keyed_outcome_cells(cells: Mapping[str, Mapping[str, int]], cfg: ExtractConf
         ...     {"train": raw(400, 40), "tuning": raw(90, 12), "held_out": raw(8, 1)}, cfg)
         >>> out["<suppressed>"], sorted(out)
         ({'n_keys': 2}, ['<suppressed>', 'train'])
+
+        With every floor off (``min_cell_size=1``, ``min_outcome_cell_size=0``) each cell is reported
+        as it is, a prevalence of 0 included:
+
+        >>> off = ExtractConfig(min_cell_size=1, min_outcome_cell_size=0, round_counts=1)
+        >>> keyed_outcome_cells({"train": raw(400, 40), "held_out": raw(2, 0)}, off)
+        {'held_out': {'n_samples': 2, 'n_subjects': 2, 'n_positive': 0, 'prevalence': 0.0},
+         'train': {'n_samples': 400, 'n_subjects': 400, 'n_positive': 40, 'prevalence': 0.1}}
     """
     dropped = {k for k, raw in cells.items() if raw["n_subjects"] < cfg.min_cell_size}
     dropped = with_secondary(
