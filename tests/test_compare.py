@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from conftest import build_cohort
 
-from aces_cohort_stats import compare_cohort_stats, extract_cohort_stats
-from aces_cohort_stats.cli import check_main, compare_main, extract_main
+from meds_cohort_stats import compare_cohort_stats, extract_cohort_stats
+from meds_cohort_stats.cli import check_main, compare_main, extract_main
 
 
 def extract(root, task, **kwargs):

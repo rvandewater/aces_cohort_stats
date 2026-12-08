@@ -1,4 +1,4 @@
-"""Reduce an ACES cohort (a MEDS label set and the dataset it came from) to aggregate statistics.
+"""Reduce a task cohort (a MEDS label set and the dataset it came from) to aggregate statistics.
 
 This module reads row-level data and must only ever return, log, or raise aggregates: no subject
 ID, timestamp, or label of an individual row may leave it.
@@ -22,7 +22,14 @@ from .demographics import (
     assign_categories,
     validate_demographics,
 )
-from .privacy import distribution, keyed_outcome_cells, outcome_cell, outcome_reportable, round_count
+from .privacy import (
+    distribution,
+    keyed_outcome_cells,
+    outcome_cell,
+    outcome_reportable,
+    round_count,
+    small_counts,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -349,8 +356,8 @@ def extract_cohort_stats(
             from which age and history at prediction time are measured.
         cfg: Suppression and rounding thresholds; the defaults if omitted.
         dataset_version: Overrides (or supplies) the dataset version from ``dataset.json``.
-        task_config: The ACES task YAML. Only its sha256 is recorded, since its predicates name
-            dataset codes.
+        task_config: The task definition file, e.g. an ACES task YAML. Only its sha256 is recorded,
+            since its predicates name dataset codes.
         task_name: A name for the task; defaults to the task config's file stem.
         demographics: ``{attribute: {category: codes}}``, e.g. ``{"sex": {"F": ["GENDER//F"]}}``,
             where codes are given as in an ACES predicate. Each attribute gets a table by category.
@@ -383,20 +390,20 @@ def extract_cohort_stats(
         ...     return root / "labels", root / "meds"
 
         >>> with tempfile.TemporaryDirectory() as d:
-        ...     stats = extract_cohort_stats(*build(Path(d), 200, 5))
+        ...     stats = extract_cohort_stats(*build(Path(d), 400, 5))
         >>> stats["counts"]
-        {'n_samples': 200, 'n_subjects': 200, 'n_positive': 40, 'prevalence': 0.2,
-         'n_subjects_with_positive': 40, 'subject_prevalence': 0.2, 'n_null_labels': 0}
+        {'n_samples': 400, 'n_subjects': 400, 'n_positive': 80, 'prevalence': 0.2,
+         'n_subjects_with_positive': 80, 'subject_prevalence': 0.2, 'n_null_labels': 0}
         >>> stats["splits"]["by_split"]
-        {'held_out': {'n_samples': 50, 'n_subjects': 50, 'n_positive': 10, 'prevalence': 0.2},
-         'train': {'n_samples': 150, 'n_subjects': 150, 'n_positive': 30, 'prevalence': 0.2}}
+        {'held_out': {'n_samples': 100, 'n_subjects': 100, 'n_positive': 20, 'prevalence': 0.2},
+         'train': {'n_samples': 300, 'n_subjects': 300, 'n_positive': 60, 'prevalence': 0.2}}
         >>> stats["dataset"]["dataset_version"], stats["layout"]["n_label_shards"]
         ('1.0', 1)
 
-        All 200 samples fall in one year, so the year table is a single cell:
+        All 400 samples fall in one year, so the year table is a single cell:
 
         >>> stats["time"]["by_year"]
-        {'2015': {'n_samples': 200, 'n_subjects': 200, 'n_positive': 40, 'prevalence': 0.2}}
+        {'2015': {'n_samples': 400, 'n_subjects': 400, 'n_positive': 80, 'prevalence': 0.2}}
 
         This root has no ``data`` shards, so there is no birth or first event to measure from:
 
@@ -409,7 +416,7 @@ def extract_cohort_stats(
         ...     extract_cohort_stats(*build(Path(d), 12, 5))
         Traceback (most recent call last):
             ...
-        aces_cohort_stats.extract.CohortTooSmallError: The cohort has fewer than 20 subjects
+        meds_cohort_stats.extract.CohortTooSmallError: The cohort has fewer than 20 subjects
         (min_cohort_size); no statistics are emitted.
     """
     cfg = cfg or ExtractConfig()
@@ -433,7 +440,7 @@ def extract_cohort_stats(
         with_positive = round_count(whole["n_subjects_with_positive"], cfg.round_counts)
         counts["n_subjects_with_positive"] = with_positive
         counts["subject_prevalence"] = round(with_positive / counts["n_subjects"], 4)
-    counts["n_null_labels"] = round_count(df["boolean_value"].null_count(), cfg.round_counts)
+    counts.update(small_counts({"n_null_labels": df["boolean_value"].null_count()}, cfg))
 
     splits_fp = meds_dir / "metadata" / "subject_splits.parquet"
     splits: dict[str, Any] = {"present": splits_fp.is_file()}
@@ -458,7 +465,7 @@ def extract_cohort_stats(
 
     return {
         "stats_schema_version": STATS_SCHEMA_VERSION,
-        "aces_cohort_stats_version": __version__,
+        "meds_cohort_stats_version": __version__,
         "extracted_at": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
         "config": cfg.to_dict(),
         "dataset": dataset,
@@ -470,14 +477,14 @@ def extract_cohort_stats(
         "history": history,
         "time": {"by_year": keyed_outcome_cells(_cells(by_year, "year"), cfg)},
         "demographics": _demographic_blocks(df, meds_dir, mapping, cfg),
-        "quality": {
-            k: round_count(v, cfg.round_counts)
-            for k, v in {
+        "quality": small_counts(
+            {
                 "n_duplicate_samples": duplicates,
                 "n_null_prediction_time": df["prediction_time"].null_count(),
                 **temporal_quality,
-            }.items()
-        },
+            },
+            cfg,
+        ),
         "layout": {
             "n_label_shards": len(files),
             "label_columns": {name: str(dtype) for name, dtype in sorted(df.schema.items())},

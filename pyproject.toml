@@ -3,9 +3,9 @@ requires = ["setuptools>=80.9.0", "setuptools-scm>=9.2", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "aces_cohort_stats"
+name = "meds_cohort_stats"
 dynamic = ["version"] # Managed by setuptools-scm
-description = "Privacy-safe summary statistics over ACES task cohorts (MEDS label sets)."
+description = "Privacy-safe summary statistics over MEDS task cohorts (label sets in the MEDS label schema)."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
@@ -26,9 +26,9 @@ dev = ["pre-commit<5", "ruff", "pytest", "pytest-cov", "hypothesis"]
 fallback_version = "0.0.0"
 
 [project.scripts]
-extract_ACES_cohort_stats = "aces_cohort_stats.cli:extract_main"
-compare_ACES_cohort_stats = "aces_cohort_stats.cli:compare_main"
-check_ACES_cohort_stats = "aces_cohort_stats.cli:check_main"
+extract_MEDS_cohort_stats = "meds_cohort_stats.cli:extract_main"
+compare_MEDS_cohort_stats = "meds_cohort_stats.cli:compare_main"
+check_MEDS_cohort_stats = "meds_cohort_stats.cli:check_main"
 
 [tool.pytest.ini_options]
 addopts = [
@@ -56,4 +56,4 @@ extend-ignore-names = ["*ACES*", "*MEDS*"]
 convention = "google"
 
 [tool.ruff.lint.isort]
-known-first-party = ["aces_cohort_stats"]
+known-first-party = ["meds_cohort_stats"]

@@ -1,7 +1,9 @@
-# aces_cohort_stats
+# meds_cohort_stats
 
-Privacy-safe summary statistics over [ACES](https://github.com/justin13601/ACES) task cohorts: a
-MEDS label set plus the MEDS dataset it was extracted from. A sibling of
+Privacy-safe summary statistics over task cohorts in [MEDS](https://github.com/Medical-Event-Data-Standard/meds):
+a set of label files in the MEDS label schema (`subject_id`, `prediction_time`, `boolean_value`) plus the
+MEDS dataset it was extracted from. The labels can come from [ACES](https://github.com/justin13601/ACES) or
+from any other tool that writes that schema. A sibling of
 [`meds_summary_stats`](https://github.com/Medical-Event-Data-Standard/meds_summary_stats), where the
 unit is a prediction sample in a task cohort instead of a dataset.
 
@@ -13,21 +15,21 @@ unit is a prediction sample in a task cohort instead of a dataset.
 
 ```bash
 # Reduce a cohort to a small, aggregated file.
-extract_ACES_cohort_stats /path/to/labels /path/to/meds -o stats.json --task-config task.yaml
+extract_MEDS_cohort_stats /path/to/labels /path/to/meds -o stats.json --task-config task.yaml
 
 # Diff two such files against a tolerance policy. Exit code 1 if it regressed.
-compare_ACES_cohort_stats baseline.json stats.json
+compare_MEDS_cohort_stats baseline.json stats.json
 
 # With no data access: which stored files were extracted with an outdated task definition?
-check_ACES_cohort_stats cohort_stats/ --tasks-dir tasks/
+check_MEDS_cohort_stats cohort_stats/ --tasks-dir tasks/
 ```
 
 All three are importable (`extract_cohort_stats`, `compare_cohort_stats`,
-`aces_cohort_stats.store.check_freshness`). The extractor prints only the output path. It never
+`meds_cohort_stats.store.check_freshness`). The extractor prints only the output path. It never
 prints or logs row-level data.
 
 ```python
-from aces_cohort_stats import extract_cohort_stats
+from meds_cohort_stats import extract_cohort_stats
 
 stats = extract_cohort_stats("/path/to/labels", "/path/to/meds")
 stats["splits"]["by_split"]["held_out"]
@@ -68,7 +70,7 @@ sex:
 ```
 
 ```bash
-extract_ACES_cohort_stats /path/to/labels /path/to/meds -o stats.json --demographics demographics.yaml
+extract_MEDS_cohort_stats /path/to/labels /path/to/meds -o stats.json --demographics demographics.yaml
 ```
 
 Subjects with no mapped code, or with codes for two categories, are pooled under `<other>`. Only the
@@ -78,10 +80,11 @@ block off.
 ## The privacy contract
 
 1. **Floors count subjects, not samples.** A subject can contribute many prediction samples.
-2. **No small cells.** A cell with fewer than `min_cell_size` subjects (default 20) is dropped; only
-   a `<suppressed>` rollup says how many were.
+2. **No small cells or counts.** A cell with fewer than `min_cell_size` subjects (default 20) is
+   dropped; only a `<suppressed>` rollup says how many were. A single count outside a table, such as
+   a quality counter, is withheld when it is between 1 and 19, and named in a `<suppressed>` list.
 3. **No small or one-sided outcomes.** Positives and prevalence are reported for a cell only when at
-   least `min_outcome_cell_size` subjects (default 10) have a positive sample and as many have a
+   least `min_outcome_cell_size` subjects (default 20) have a positive sample and as many have a
    negative one. That also withholds 0% and 100% prevalence, even at a floor of 1; only
    `min_outcome_cell_size` 0 turns the rule off.
 4. **No recovery by subtraction.** Totals are published, so hiding continues with the next-smallest
@@ -107,7 +110,7 @@ The cohort of the [MEDS-DEV](https://github.com/Medical-Event-Data-Standard/MEDS
 from the same labels: once with the defaults, and once with the floors and the rounding turned off:
 
 ```bash
-extract_ACES_cohort_stats labels/ meds/ -o unprotected.json --task-config task.yaml \
+extract_MEDS_cohort_stats labels/ meds/ -o unprotected.json --task-config task.yaml \
 	--min-cell-size 1 --min-outcome-cell-size 0 --min-numeric-cell-size 1 --min-cohort-size 1 --round-counts 1
 ```
 
@@ -175,17 +178,17 @@ for cohort files:
 dataset version adds files instead of overwriting them:
 
 ```bash
-extract_ACES_cohort_stats labels/ meds/ --output-root cohort_stats \
+extract_MEDS_cohort_stats labels/ meds/ --output-root cohort_stats \
 	--task-config tasks/mortality/in_icu/first_24h.yaml --task-name mortality/in_icu/first_24h
 ```
 
-`check_ACES_cohort_stats` then compares each file's recorded task digest with the task YAML in the
+`check_MEDS_cohort_stats` then compares each file's recorded task digest with the task YAML in the
 repository. It reads no data, so it can run in public CI and flag the files someone with data access
 needs to regenerate after a task is edited:
 
 ```yaml
   - name: Cohort stats are up to date with the task definitions
-    run: uvx --from aces_cohort_stats check_ACES_cohort_stats cohort_stats --tasks-dir src/MEDS_DEV/tasks
+    run: uvx --from meds_cohort_stats check_MEDS_cohort_stats cohort_stats --tasks-dir src/MEDS_DEV/tasks
 ```
 
 ## Status

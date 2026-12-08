@@ -27,7 +27,8 @@ class ExtractConfig:
 
     Args:
         min_cell_size: A keyed cell (a split, later a year or an age bin) backed by fewer subjects
-            than this is dropped into a ``<suppressed>`` rollup.
+            than this is dropped into a ``<suppressed>`` rollup. A single count outside a table (a
+            quality counter, the number of null labels) between 1 and this is withheld as well.
         min_outcome_cell_size: Positive counts and prevalence are reported for a cell only when at
             least this many subjects have a positive sample *and* at least this many have a
             negative one. This also withholds 0% and 100% prevalence, which would reveal every
@@ -43,7 +44,7 @@ class ExtractConfig:
 
     Examples:
         >>> ExtractConfig().to_dict()
-        {'min_cell_size': 20, 'min_outcome_cell_size': 10, 'min_numeric_cell_size': 20,
+        {'min_cell_size': 20, 'min_outcome_cell_size': 20, 'min_numeric_cell_size': 20,
          'min_cohort_size': 20, 'round_counts': 5, 'quantiles': [0.01, 0.05, 0.25, 0.5, 0.75, 0.95, 0.99]}
 
         Configs are frozen, so nothing downstream can weaken a threshold in flight:
@@ -76,7 +77,7 @@ class ExtractConfig:
     """
 
     min_cell_size: int = 20
-    min_outcome_cell_size: int = 10
+    min_outcome_cell_size: int = 20
     min_numeric_cell_size: int = 20
     min_cohort_size: int = 20
     round_counts: int = 5

@@ -23,8 +23,8 @@ from .store import check_freshness, stats_path
 def _parser() -> argparse.ArgumentParser:
     defaults = ExtractConfig()
     parser = argparse.ArgumentParser(
-        prog="extract_ACES_cohort_stats",
-        description="Extract privacy-safe summary statistics from an ACES cohort.",
+        prog="extract_MEDS_cohort_stats",
+        description="Extract privacy-safe summary statistics from a MEDS task cohort.",
     )
     parser.add_argument("labels", help="Directory of MEDS label parquet files, or one such file.")
     parser.add_argument("meds_dir", help="The MEDS dataset root the labels were extracted from.")
@@ -34,7 +34,10 @@ def _parser() -> argparse.ArgumentParser:
         "--output-root",
         help="Write to <root>/<dataset_name>/<dataset_version>/<task name>.json instead.",
     )
-    parser.add_argument("--task-config", help="ACES task YAML; only its sha256 is recorded.")
+    parser.add_argument(
+        "--task-config",
+        help="The task definition file (e.g. an ACES task YAML); only its sha256 is recorded.",
+    )
     parser.add_argument("--task-name", help="Task name; defaults to the task config's file stem.")
     demographics = parser.add_mutually_exclusive_group()
     demographics.add_argument(
@@ -102,7 +105,7 @@ def compare_main(argv: list[str] | None = None) -> int:
     from meds_summary_stats.report import render_markdown, render_text
 
     parser = argparse.ArgumentParser(
-        prog="compare_ACES_cohort_stats",
+        prog="compare_MEDS_cohort_stats",
         description="Compare a cohort stats file against a baseline under a tolerance policy.",
     )
     parser.add_argument("baseline", help="The reference stats JSON.")
@@ -127,7 +130,7 @@ def compare_main(argv: list[str] | None = None) -> int:
 def check_main(argv: list[str] | None = None) -> int:
     """Lists stats files whose task definition has changed since extraction; exits 1 if any has."""
     parser = argparse.ArgumentParser(
-        prog="check_ACES_cohort_stats",
+        prog="check_MEDS_cohort_stats",
         description="Check stats files against the current task definitions. Needs no data access.",
     )
     parser.add_argument("stats_root", help="Directory of stats files.")

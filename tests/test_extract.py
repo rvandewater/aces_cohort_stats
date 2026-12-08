@@ -8,9 +8,9 @@ import polars as pl
 import pytest
 from conftest import build_cohort, truth_cells
 
-from aces_cohort_stats import ExtractConfig, extract_cohort_stats, read_cohort_stats
-from aces_cohort_stats.cli import extract_main
-from aces_cohort_stats.extract import MissingDatasetVersionError, SubjectSpansShardsError
+from meds_cohort_stats import ExtractConfig, extract_cohort_stats, read_cohort_stats
+from meds_cohort_stats.cli import extract_main
+from meds_cohort_stats.extract import MissingDatasetVersionError, SubjectSpansShardsError
 
 EXACT = ExtractConfig(round_counts=1)
 SEX = {"sex": {"F": ["SEX//F"], "M": ["SEX//M"]}}
@@ -27,7 +27,10 @@ def test_counts_match_the_raw_cohort(cohort):
 
 def test_every_split_reports_its_subjects(cohort):
     labels, meds, raw = cohort
-    by_split = extract_cohort_stats(labels, meds, EXACT)["splits"]["by_split"]
+    # Some of the fixture's splits have fewer than 20 subjects with a positive sample, under the default
+    # outcome floor; this test is about the split assignment, so it uses a floor they all clear.
+    cfg = ExtractConfig(round_counts=1, min_outcome_cell_size=10)
+    by_split = extract_cohort_stats(labels, meds, cfg)["splits"]["by_split"]
     expected = dict(raw.group_by("split").agg(pl.col("subject_id").n_unique()).iter_rows())
     assert {k: v["n_subjects"] for k, v in by_split.items()} == expected
     assert all("prevalence" in v for v in by_split.values())

@@ -11,8 +11,8 @@ from conftest import build_cohort, truth_cells
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from aces_cohort_stats import ExtractConfig, extract_cohort_stats
-from aces_cohort_stats.config import SUPPRESSED
+from meds_cohort_stats import ExtractConfig, extract_cohort_stats
+from meds_cohort_stats.config import SUPPRESSED
 
 CFG = ExtractConfig(round_counts=1)  # exact counts, so the floors can be checked precisely
 
