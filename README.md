@@ -7,7 +7,7 @@ unit is a prediction sample in a task cohort instead of a dataset.
 
 > [!WARNING]
 > Under initial development. The output format is not stable, and it has only been run on synthetic
-> cohorts so far.
+> cohorts and on the open MIMIC-IV and eICU demos so far.
 
 ## Three commands
 
@@ -98,6 +98,56 @@ This is statistical disclosure control. It is not differential privacy or a HIPA
 determination, and each data source's use agreement still decides what may be published.
 [`docs/design.md`](docs/design.md) has the full risk assessment.
 
+### Example: the eICU demo, with and without the protections
+
+The cohort of the [MEDS-DEV](https://github.com/Medical-Event-Data-Standard/MEDS-DEV) task
+`mortality/in_hospital/first_24h_of_icu` on the open-access
+[eICU-CRD demo](https://physionet.org/content/eicu-crd-demo/2.0.1/) (about 1,900 subjects), extracted twice
+from the same labels: once with the defaults, and once with the floors and the rounding turned off:
+
+```bash
+extract_ACES_cohort_stats labels/ meds/ -o unprotected.json --task-config task.yaml \
+	--min-cell-size 1 --min-outcome-cell-size 1 --min-numeric-cell-size 1 --min-cohort-size 1 --round-counts 1
+```
+
+The second column can be shown because the demo is open data. Never publish such a file from a dataset with
+access restrictions.
+
+| Field                            | Defaults                           | Floors and rounding off            |
+| -------------------------------- | ---------------------------------- | ---------------------------------- |
+| `counts`: samples / subjects     | 2205 / 1920                        | 2206 / 1919                        |
+| `counts`: positives, prevalence  | 160, 0.0724                        | 158, 0.0716                        |
+| `splits`: `train`                | 1755 / 1535, 130 positives, 0.0739 | 1757 / 1534, 128 positives, 0.0729 |
+| `splits`: `held_out`             | 215 / 185, outcome suppressed      | 216 / 185, 11 positives, 0.0509    |
+| `splits`: `tuning`               | 235 / 200, outcome suppressed      | 233 / 200, 19 positives, 0.0815    |
+| `time`: 2014                     | 1065 / 930, 80 positives, 0.0751   | 1064 / 929, 79 positives, 0.0742   |
+| `age`: `30-39`                   | 140 / 125, outcome suppressed      | 142 / 127, 2 positives, 0.0141     |
+| `age`: `70-79`                   | 525 / 445, 45 positives, 0.0865    | 524 / 445, 47 positives, 0.0897    |
+| `age`: `0-17`                    | suppressed                         | 2 / 2, outcome withheld            |
+| `age`: `90+`                     | suppressed                         | 90 / 82, 15 positives, 0.1667      |
+| `sex`: `male`                    | 1310 / 1145, 85 positives, 0.0649  | 1310 / 1146, 86 positives, 0.0656  |
+| `sex`: `female`                  | suppressed                         | 895 / 772, outcome withheld        |
+| `sex`: `<other>`                 | suppressed                         | 1 / 1, outcome withheld            |
+| Quantiles (age, history, volume) | p5, p25, p50, p75, p95             | also p1 and p99                    |
+| `quality`: samples without birth | 5                                  | 3                                  |
+
+Cells are samples / subjects. What the protections did (numbers refer to the contract above):
+
+- **Rounding (5).** Every count is a multiple of 5 and prevalence is the ratio of the rounded counts, so the
+  headline prevalence moves from 0.0716 to 0.0724. The comparison policy below is far wider than that.
+- **Small cells (2).** The 2 subjects under 18 and the 1 subject with no mapped sex are dropped.
+- **No recovery by subtraction (4).** Hiding one cell is not enough when totals are published, so the
+  next-smallest cell is hidden with it. That removes `90+` (82 subjects) and `female` (772 subjects), and
+  withholds the outcome of `tuning` together with that of `held_out`. This is the main cost of the
+  protections on a cohort of this size.
+- **Small outcomes (3).** `held_out` has 11 positive samples, but they come from 9 subjects, under the
+  floor of 10.
+- **Tails (6).** p1 and p99 need 20 observations beyond them on each side, which 2,206 samples do not give.
+
+Some protections hold even with every threshold at 1: an outcome that is all negative or all positive is
+never reported (`0-17`, `<other>`, and `female` with it), ages are top-coded at 90, and no minimum or
+maximum is written.
+
 ## Comparing
 
 Comparison uses the engine, policy format and reports of `meds_summary_stats`, with a default policy
@@ -134,7 +184,7 @@ needs to regenerate after a task is edited:
 ## Status
 
 Not yet done: a PyPI release (install from this repository until then), the MEDS-DEV side (calling this from result packaging and submission processing), a
-run on real data, and merging the three passes the extractor makes over the data shards. Not carried
+run on a full dataset (so far only synthetic cohorts and the open MIMIC-IV and eICU demos), and merging the three passes the extractor makes over the data shards. Not carried
 over from `meds_summary_stats`: numeric value moments, code concentration, ontology coverage, and
 vocabulary digests.
 
