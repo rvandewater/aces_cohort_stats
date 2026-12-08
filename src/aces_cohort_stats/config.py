@@ -31,7 +31,8 @@ class ExtractConfig:
         min_outcome_cell_size: Positive counts and prevalence are reported for a cell only when at
             least this many subjects have a positive sample *and* at least this many have a
             negative one. This also withholds 0% and 100% prevalence, which would reveal every
-            member's label.
+            member's label. ``0`` turns the rule off: every cell then reports its outcome, one-sided
+            or not. That is for open data only.
         min_numeric_cell_size: A quantile is reported only when at least this many observations lie
             beyond it on each side; a distribution with fewer observations is suppressed.
         min_cohort_size: A cohort with fewer subjects than this is not summarized at all.
@@ -52,7 +53,17 @@ class ExtractConfig:
             ...
         dataclasses.FrozenInstanceError: cannot assign to field 'min_cell_size'
 
-        Thresholds below one are meaningless and are rejected:
+        Only the outcome floor can be turned off, with ``0``; even a floor of 1 withholds an outcome
+        that is all negative or all positive:
+
+        >>> ExtractConfig(min_outcome_cell_size=0).min_outcome_cell_size
+        0
+        >>> ExtractConfig(min_outcome_cell_size=-1)
+        Traceback (most recent call last):
+            ...
+        ValueError: min_outcome_cell_size must be an integer >= 0, got -1
+
+        The other thresholds are meaningless below one and are rejected:
 
         >>> ExtractConfig(round_counts=0)
         Traceback (most recent call last):
@@ -81,8 +92,9 @@ class ExtractConfig:
             "round_counts",
         ):
             value = getattr(self, name)
-            if not isinstance(value, int) or isinstance(value, bool) or value < 1:
-                raise ValueError(f"{name} must be an integer >= 1, got {value!r}")
+            lowest = 0 if name == "min_outcome_cell_size" else 1
+            if not isinstance(value, int) or isinstance(value, bool) or value < lowest:
+                raise ValueError(f"{name} must be an integer >= {lowest}, got {value!r}")
         for q in self.quantiles:
             if not 0 < q < 1:
                 raise ValueError(f"quantiles must lie strictly between 0 and 1, got {q!r}")

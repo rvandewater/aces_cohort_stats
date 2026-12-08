@@ -82,7 +82,8 @@ block off.
    a `<suppressed>` rollup says how many were.
 3. **No small or one-sided outcomes.** Positives and prevalence are reported for a cell only when at
    least `min_outcome_cell_size` subjects (default 10) have a positive sample and as many have a
-   negative one. That also withholds 0% and 100% prevalence.
+   negative one. That also withholds 0% and 100% prevalence, even at a floor of 1; only
+   `min_outcome_cell_size` 0 turns the rule off.
 4. **No recovery by subtraction.** Totals are published, so hiding continues with the next-smallest
    cell until the hidden cells number at least two and together clear the floor.
 5. **Rounded counts.** Every count of samples or subjects is rounded to a multiple of `round_counts`
@@ -107,7 +108,7 @@ from the same labels: once with the defaults, and once with the floors and the r
 
 ```bash
 extract_ACES_cohort_stats labels/ meds/ -o unprotected.json --task-config task.yaml \
-	--min-cell-size 1 --min-outcome-cell-size 1 --min-numeric-cell-size 1 --min-cohort-size 1 --round-counts 1
+	--min-cell-size 1 --min-outcome-cell-size 0 --min-numeric-cell-size 1 --min-cohort-size 1 --round-counts 1
 ```
 
 The two outputs are in [`docs/examples/eicu_demo`](docs/examples/eicu_demo):
@@ -126,11 +127,12 @@ file from a dataset with access restrictions.
 | `time`: 2014                     | 1065 / 930, 80 positives, 0.0751   | 1064 / 929, 79 positives, 0.0742   |
 | `age`: `30-39`                   | 140 / 125, outcome suppressed      | 142 / 127, 2 positives, 0.0141     |
 | `age`: `70-79`                   | 525 / 445, 45 positives, 0.0865    | 524 / 445, 47 positives, 0.0897    |
-| `age`: `0-17`                    | suppressed                         | 2 / 2, outcome withheld            |
+| `age`: `0-17`                    | suppressed                         | 2 / 2, 0 positives, 0.0            |
+| `age`: `18-29`                   | 120 / 115, outcome suppressed      | 120 / 115, 1 positive, 0.0083      |
 | `age`: `90+`                     | suppressed                         | 90 / 82, 15 positives, 0.1667      |
 | `sex`: `male`                    | 1310 / 1145, 85 positives, 0.0649  | 1310 / 1146, 86 positives, 0.0656  |
-| `sex`: `female`                  | suppressed                         | 895 / 772, outcome withheld        |
-| `sex`: `<other>`                 | suppressed                         | 1 / 1, outcome withheld            |
+| `sex`: `female`                  | suppressed                         | 895 / 772, 71 positives, 0.0793    |
+| `sex`: `<other>`                 | suppressed                         | 1 / 1, 1 positive, 1.0             |
 | Quantiles (age, history, volume) | p5, p25, p50, p75, p95             | also p1 and p99                    |
 | `quality`: samples without birth | 5                                  | 3                                  |
 
@@ -147,8 +149,10 @@ Cells are samples / subjects. What the protections did (numbers refer to the con
   floor of 10.
 - **Tails (6).** p1 and p99 need 20 observations beyond them on each side, which 2,206 samples do not give.
 
-Some protections hold even with every threshold at 1: an outcome that is all negative or all positive is
-never reported (`0-17`, `<other>`, and `female` with it), ages are top-coded at 90, and no minimum or
+With the floors off, every cell reports its outcome, whether that is 0, 1 or anything between: the one
+subject with no mapped sex has a prevalence of 1.0, which is that person's label. The outcome floor is
+turned off with 0, not 1: at 1 an outcome that is all negative or all positive is still withheld, and the
+next-smallest cell with it. Two protections have no switch: ages are top-coded at 90, and no minimum or
 maximum is written.
 
 ## Comparing

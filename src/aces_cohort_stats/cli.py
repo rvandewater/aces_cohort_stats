@@ -45,7 +45,12 @@ def _parser() -> argparse.ArgumentParser:
     demographics.add_argument("--no-demographics", action="store_true", help="Report no demographics.")
     parser.add_argument("--dataset-version", help="Overrides the version in metadata/dataset.json.")
     parser.add_argument("--min-cell-size", type=int, default=defaults.min_cell_size)
-    parser.add_argument("--min-outcome-cell-size", type=int, default=defaults.min_outcome_cell_size)
+    parser.add_argument(
+        "--min-outcome-cell-size",
+        type=int,
+        default=defaults.min_outcome_cell_size,
+        help="0 turns the outcome floor off, so 0%% and 100%% prevalence are reported too (open data only).",
+    )
     parser.add_argument("--min-numeric-cell-size", type=int, default=defaults.min_numeric_cell_size)
     parser.add_argument("--min-cohort-size", type=int, default=defaults.min_cohort_size)
     parser.add_argument(
