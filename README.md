@@ -1,5 +1,13 @@
 # aces_cohort_stats
 
+> [!IMPORTANT]
+> **This package is moving into [`meds_summary_stats`](https://github.com/Medical-Event-Data-Standard/meds_summary_stats)
+> as `meds_summary_stats.cohort`** ([meds_summary_stats#35](https://github.com/Medical-Event-Data-Standard/meds_summary_stats/pull/35)),
+> with the same commands (`extract_MEDS_cohort_stats`, `compare_MEDS_cohort_stats`, `check_MEDS_cohort_stats`)
+> and the privacy primitives shared with the dataset statistics. New work happens there; once it is merged
+> and released, this repository will be archived. [MEDS-DEV](https://github.com/Medical-Event-Data-Standard/MEDS-DEV/pull/474)
+> already uses the `meds_summary_stats` version.
+
 Privacy-safe summary statistics over [ACES](https://github.com/justin13601/ACES) task cohorts: a
 MEDS label set plus the MEDS dataset it was extracted from. A sibling of
 [`meds_summary_stats`](https://github.com/Medical-Event-Data-Standard/meds_summary_stats), where the
