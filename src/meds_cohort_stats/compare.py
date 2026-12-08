@@ -28,7 +28,7 @@ DEFAULT_RULES: tuple[dict[str, Any], ...] = (
     {"path": "**", "kind": "relative", "warn": 0.0, "error": 0.05},
     # Changes on every run.
     {"path": "extracted_at", "kind": "ignore"},
-    {"path": "aces_cohort_stats_version", "kind": "ignore"},
+    {"path": "meds_cohort_stats_version", "kind": "ignore"},
     # Identity. A different task definition or dataset is a different cohort, not a drifted one.
     {"path": "task.name", "kind": "exact"},
     {"path": "task.config_sha256", "kind": "exact"},

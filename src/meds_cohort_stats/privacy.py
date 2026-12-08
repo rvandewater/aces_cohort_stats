@@ -184,6 +184,32 @@ def with_secondary(hidden: set[str], sizes: Mapping[str, tuple[int, ...]], floor
     return hidden
 
 
+def small_counts(values: Mapping[str, int], cfg: ExtractConfig) -> dict[str, Any]:
+    """Renders single counts that stand outside any table, withholding the small ones.
+
+    A count from 1 to ``min_cell_size - 1`` is a handful of people (e.g. "3 samples have no birth
+    date"), so it is replaced by its name in a ``<suppressed>`` list. Zero is reported: it describes
+    nobody. The others are rounded like every count.
+
+    Examples:
+        >>> counts = {"n_duplicate_samples": 0, "n_samples_without_birth": 3, "n_null": 240}
+        >>> small_counts(counts, ExtractConfig())
+        {'n_duplicate_samples': 0, 'n_null': 240, '<suppressed>': ['n_samples_without_birth']}
+        >>> small_counts({"n_samples_without_birth": 3}, ExtractConfig(min_cell_size=1, round_counts=1))
+        {'n_samples_without_birth': 3}
+    """
+    out: dict[str, Any] = {}
+    hidden = []
+    for name, value in values.items():
+        if 0 < value < cfg.min_cell_size:
+            hidden.append(name)
+        else:
+            out[name] = round_count(value, cfg.round_counts)
+    if hidden:
+        out[SUPPRESSED] = sorted(hidden)
+    return out
+
+
 def outcome_cell(raw: Mapping[str, int], cfg: ExtractConfig, hide_outcome: bool = False) -> dict[str, Any]:
     """Renders one cell's raw counts: volume always, the outcome only above the outcome floor.
 
@@ -194,19 +220,19 @@ def outcome_cell(raw: Mapping[str, int], cfg: ExtractConfig, hide_outcome: bool 
         hide_outcome: Withhold the outcome regardless (secondary suppression).
 
     Examples:
-        >>> raw = {"n_samples": 194, "n_subjects": 90, "n_positive": 19, "n_negative": 175,
-        ...        "n_subjects_with_positive": 17, "n_subjects_with_negative": 88}
+        >>> raw = {"n_samples": 194, "n_subjects": 90, "n_positive": 39, "n_negative": 155,
+        ...        "n_subjects_with_positive": 35, "n_subjects_with_negative": 80}
         >>> outcome_cell(raw, ExtractConfig(round_counts=1))
-        {'n_samples': 194, 'n_subjects': 90, 'n_positive': 19, 'prevalence': 0.0979}
+        {'n_samples': 194, 'n_subjects': 90, 'n_positive': 39, 'prevalence': 0.201}
 
         Rounded counts, and a prevalence that is their ratio, so it gives nothing extra back:
 
         >>> outcome_cell(raw, ExtractConfig())
-        {'n_samples': 195, 'n_subjects': 90, 'n_positive': 20, 'prevalence': 0.1026}
+        {'n_samples': 195, 'n_subjects': 90, 'n_positive': 40, 'prevalence': 0.2051}
 
         Too few subjects on either side of the outcome, and the outcome is withheld:
 
-        >>> outcome_cell(raw, ExtractConfig(min_outcome_cell_size=20))
+        >>> outcome_cell(raw, ExtractConfig(min_outcome_cell_size=40))
         {'n_samples': 195, 'n_subjects': 90, 'outcome_suppressed': True}
     """
     out: dict[str, Any] = {
@@ -228,8 +254,10 @@ def outcome_reportable(raw: Mapping[str, int], cfg: ExtractConfig) -> bool:
 
     Examples:
         >>> cfg = ExtractConfig()
-        >>> outcome_reportable({"n_subjects_with_positive": 10, "n_subjects_with_negative": 300}, cfg)
+        >>> outcome_reportable({"n_subjects_with_positive": 20, "n_subjects_with_negative": 300}, cfg)
         True
+        >>> outcome_reportable({"n_subjects_with_positive": 19, "n_subjects_with_negative": 300}, cfg)
+        False
         >>> outcome_reportable({"n_subjects_with_positive": 40, "n_subjects_with_negative": 0}, cfg)
         False
 
@@ -257,21 +285,21 @@ def keyed_outcome_cells(cells: Mapping[str, Mapping[str, int]], cfg: ExtractConf
         ...             "n_negative": subjects - positive, "n_subjects_with_positive": positive,
         ...             "n_subjects_with_negative": subjects - positive}
         >>> cfg = ExtractConfig(round_counts=1)
-        >>> keyed_outcome_cells({"train": raw(400, 40), "tuning": raw(90, 12)}, cfg)
-        {'train': {'n_samples': 400, 'n_subjects': 400, 'n_positive': 40, 'prevalence': 0.1},
-         'tuning': {'n_samples': 90, 'n_subjects': 90, 'n_positive': 12, 'prevalence': 0.1333}}
+        >>> keyed_outcome_cells({"train": raw(400, 80), "tuning": raw(90, 24)}, cfg)
+        {'train': {'n_samples': 400, 'n_subjects': 400, 'n_positive': 80, 'prevalence': 0.2},
+         'tuning': {'n_samples': 90, 'n_subjects': 90, 'n_positive': 24, 'prevalence': 0.2667}}
 
         One split with too few positives hides its outcome, and the next-smallest goes with it:
 
         >>> out = keyed_outcome_cells(
-        ...     {"train": raw(400, 40), "tuning": raw(90, 12), "held_out": raw(90, 6)}, cfg)
+        ...     {"train": raw(400, 80), "tuning": raw(90, 24), "held_out": raw(90, 6)}, cfg)
         >>> {k: v.get("outcome_suppressed", False) for k, v in out.items()}
         {'held_out': True, 'train': False, 'tuning': True}
 
         One split with too few subjects is dropped by name, again with a companion:
 
         >>> out = keyed_outcome_cells(
-        ...     {"train": raw(400, 40), "tuning": raw(90, 12), "held_out": raw(8, 1)}, cfg)
+        ...     {"train": raw(400, 80), "tuning": raw(90, 24), "held_out": raw(8, 1)}, cfg)
         >>> out["<suppressed>"], sorted(out)
         ({'n_keys': 2}, ['<suppressed>', 'train'])
 

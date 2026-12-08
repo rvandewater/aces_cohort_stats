@@ -1,4 +1,4 @@
-"""``python -m aces_cohort_stats`` runs the extractor."""
+"""``python -m meds_cohort_stats`` runs the extractor."""
 
 from .cli import extract_main
 

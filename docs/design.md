@@ -1,15 +1,15 @@
-# aces_cohort_stats — plan
+# meds_cohort_stats — plan
 
 > This is the original plan. The README describes what is built. Differences from the plan: sex
 > defaults to the MEDS-DEV `patient_demographics` predicates instead of requiring a mapping; no
 > vocabulary or label digest is emitted; comparison reuses `meds_summary_stats` as a dependency.
 
-Privacy-safe summary statistics over an ACES cohort (a MEDS label set plus the MEDS dataset it was
+Privacy-safe summary statistics over a task cohort, from ACES or any other tool (a MEDS label set plus the MEDS dataset it was
 extracted from). Sibling of [`meds_summary_stats`](https://github.com/Medical-Event-Data-Standard/meds_summary_stats):
 same shape (one canonical JSON, `extract` + `compare`), same privacy contract, but the unit is a
 *prediction sample* in a *task cohort*, not a dataset.
 
-Working name: `aces_cohort_stats` (CLI: `extract_ACES_cohort_stats`, `compare_ACES_cohort_stats`).
+Working name: `meds_cohort_stats` (CLI: `extract_MEDS_cohort_stats`, `compare_MEDS_cohort_stats`).
 
 ## 1. Inputs
 
@@ -92,7 +92,7 @@ moments). The cohort setting adds risks the dataset-level tool does not have.
 
 | # | Risk | Severity | Mitigation | Residual |
 | --- | --- | --- | --- | --- |
-| 4.1 | **Small outcome cells.** Positives per split or per age bin are far smaller than the cell. In the screenshot: held_out and tuning have 19 positives each, age 0-17 has 42 samples and a handful of positives. | high | Two floors, both on *distinct subjects*: `min_cell_size` 20 for a cell, `min_outcome_cell_size` (default 10) for positives and for negatives. Below it, `n_positive` and `prevalence` are both withheld. | low |
+| 4.1 | **Small outcome cells.** Positives per split or per age bin are far smaller than the cell. In the screenshot: held_out and tuning have 19 positives each, age 0-17 has 42 samples and a handful of positives. | high | Two floors, both on *distinct subjects*: `min_cell_size` 20 for a cell, `min_outcome_cell_size` (default 20) for positives and for negatives. Below it, `n_positive` and `prevalence` are both withheld. | low |
 | 4.2 | **Homogeneous cells.** 0% or 100% prevalence in a bin tells you every member's label (e.g. "no minor in this cohort had the outcome"). | high | Same rule as 4.1: prevalence needs both positives and negatives above the outcome floor. | low |
 | 4.3 | **Sparse quasi-identifier cells.** Screenshot years 2019 (12) and 2020 (4), small sex categories, ages 90+. | high | Suppress into a `<suppressed>` rollup; ages top-coded at 90; fixed bin edges only. | low |
 | 4.4 | **Samples are not subjects.** 1,279 samples over 600 subjects: a 25-sample cell can be 2 people. | high | Every floor counts distinct subjects. `per_subject.n_samples` has no max and gated quantiles. | low |
@@ -177,8 +177,9 @@ tolerance check is also looser than a digest: a cohort that is off by a few samp
 
 ## 8. Decisions needed
 
-1. Outcome floor: 10 (keeps per-split prevalence in cohorts like the screenshot) or 20 (matches
-   upstream, stricter).
+1. Outcome floor: decided, 20, the same floor as every other count (it was 10). Single counts
+   outside a table, such as quality counters, are withheld from 1 to 19 as well.
 2. Count rounding: on by default (recommended now that files are hosted publicly per task), or off with a flag.
-3. Package name, and which GitHub org hosts the repo.
+3. Package name: decided, `meds_cohort_stats` (it was `aces_cohort_stats`; any labels in the MEDS label
+   schema work, not only ACES output). Which GitHub org hosts the repo is still open.
 4. Sex: user-supplied code mapping (recommended) or a built-in guess at common conventions.

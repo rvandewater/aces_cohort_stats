@@ -1,7 +1,9 @@
-# aces_cohort_stats
+# meds_cohort_stats
 
-Privacy-safe summary statistics over [ACES](https://github.com/justin13601/ACES) task cohorts: a
-MEDS label set plus the MEDS dataset it was extracted from. A sibling of
+Privacy-safe summary statistics over task cohorts in [MEDS](https://github.com/Medical-Event-Data-Standard/meds):
+a set of label files in the MEDS label schema (`subject_id`, `prediction_time`, `boolean_value`) plus the
+MEDS dataset it was extracted from. The labels can come from [ACES](https://github.com/justin13601/ACES) or
+from any other tool that writes that schema. A sibling of
 [`meds_summary_stats`](https://github.com/Medical-Event-Data-Standard/meds_summary_stats), where the
 unit is a prediction sample in a task cohort instead of a dataset.
 
@@ -13,21 +15,21 @@ unit is a prediction sample in a task cohort instead of a dataset.
 
 ```bash
 # Reduce a cohort to a small, aggregated file.
-extract_ACES_cohort_stats /path/to/labels /path/to/meds -o stats.json --task-config task.yaml
+extract_MEDS_cohort_stats /path/to/labels /path/to/meds -o stats.json --task-config task.yaml
 
 # Diff two such files against a tolerance policy. Exit code 1 if it regressed.
-compare_ACES_cohort_stats baseline.json stats.json
+compare_MEDS_cohort_stats baseline.json stats.json
 
 # With no data access: which stored files were extracted with an outdated task definition?
-check_ACES_cohort_stats cohort_stats/ --tasks-dir tasks/
+check_MEDS_cohort_stats cohort_stats/ --tasks-dir tasks/
 ```
 
 All three are importable (`extract_cohort_stats`, `compare_cohort_stats`,
-`aces_cohort_stats.store.check_freshness`). The extractor prints only the output path. It never
+`meds_cohort_stats.store.check_freshness`). The extractor prints only the output path. It never
 prints or logs row-level data.
 
 ```python
-from aces_cohort_stats import extract_cohort_stats
+from meds_cohort_stats import extract_cohort_stats
 
 stats = extract_cohort_stats("/path/to/labels", "/path/to/meds")
 stats["splits"]["by_split"]["held_out"]
@@ -68,7 +70,7 @@ sex:
 ```
 
 ```bash
-extract_ACES_cohort_stats /path/to/labels /path/to/meds -o stats.json --demographics demographics.yaml
+extract_MEDS_cohort_stats /path/to/labels /path/to/meds -o stats.json --demographics demographics.yaml
 ```
 
 Subjects with no mapped code, or with codes for two categories, are pooled under `<other>`. Only the
@@ -78,10 +80,11 @@ block off.
 ## The privacy contract
 
 1. **Floors count subjects, not samples.** A subject can contribute many prediction samples.
-2. **No small cells.** A cell with fewer than `min_cell_size` subjects (default 20) is dropped; only
-   a `<suppressed>` rollup says how many were.
+2. **No small cells or counts.** A cell with fewer than `min_cell_size` subjects (default 20) is
+   dropped; only a `<suppressed>` rollup says how many were. A single count outside a table, such as
+   a quality counter, is withheld when it is between 1 and 19, and named in a `<suppressed>` list.
 3. **No small or one-sided outcomes.** Positives and prevalence are reported for a cell only when at
-   least `min_outcome_cell_size` subjects (default 10) have a positive sample and as many have a
+   least `min_outcome_cell_size` subjects (default 20) have a positive sample and as many have a
    negative one. That also withholds 0% and 100% prevalence, even at a floor of 1; only
    `min_outcome_cell_size` 0 turns the rule off.
 4. **No recovery by subtraction.** Totals are published, so hiding continues with the next-smallest
@@ -107,7 +110,7 @@ The cohort of the [MEDS-DEV](https://github.com/Medical-Event-Data-Standard/MEDS
 from the same labels: once with the defaults, and once with the floors and the rounding turned off:
 
 ```bash
-extract_ACES_cohort_stats labels/ meds/ -o unprotected.json --task-config task.yaml \
+extract_MEDS_cohort_stats labels/ meds/ -o unprotected.json --task-config task.yaml \
 	--min-cell-size 1 --min-outcome-cell-size 0 --min-numeric-cell-size 1 --min-cohort-size 1 --round-counts 1
 ```
 
@@ -126,6 +129,7 @@ file from a dataset with access restrictions.
 | `splits`: `tuning`               | 235 / 200, outcome suppressed      | 233 / 200, 19 positives, 0.0815    |
 | `time`: 2014                     | 1065 / 930, 80 positives, 0.0751   | 1064 / 929, 79 positives, 0.0742   |
 | `age`: `30-39`                   | 140 / 125, outcome suppressed      | 142 / 127, 2 positives, 0.0141     |
+| `age`: `50-59`                   | 350 / 315, outcome suppressed      | 348 / 313, 17 positives, 0.0489    |
 | `age`: `70-79`                   | 525 / 445, 45 positives, 0.0865    | 524 / 445, 47 positives, 0.0897    |
 | `age`: `0-17`                    | suppressed                         | 2 / 2, 0 positives, 0.0            |
 | `age`: `18-29`                   | 120 / 115, outcome suppressed      | 120 / 115, 1 positive, 0.0083      |
@@ -134,19 +138,22 @@ file from a dataset with access restrictions.
 | `sex`: `female`                  | suppressed                         | 895 / 772, 71 positives, 0.0793    |
 | `sex`: `<other>`                 | suppressed                         | 1 / 1, 1 positive, 1.0             |
 | Quantiles (age, history, volume) | p5, p25, p50, p75, p95             | also p1 and p99                    |
-| `quality`: samples without birth | 5                                  | 3                                  |
+| `quality`: samples without birth | withheld (between 1 and 19)        | 3                                  |
 
 Cells are samples / subjects. What the protections did (numbers refer to the contract above):
 
 - **Rounding (5).** Every count is a multiple of 5 and prevalence is the ratio of the rounded counts, so the
   headline prevalence moves from 0.0716 to 0.0724. The comparison policy below is far wider than that.
-- **Small cells (2).** The 2 subjects under 18 and the 1 subject with no mapped sex are dropped.
+- **Small cells and counts (2).** The 2 subjects under 18 and the 1 subject with no mapped sex are
+  dropped, and so is the count of samples with no birth date (3), which is named under
+  `quality.<suppressed>` instead.
 - **No recovery by subtraction (4).** Hiding one cell is not enough when totals are published, so the
-  next-smallest cell is hidden with it. That removes `90+` (82 subjects) and `female` (772 subjects), and
-  withholds the outcome of `tuning` together with that of `held_out`. This is the main cost of the
-  protections on a cohort of this size.
-- **Small outcomes (3).** `held_out` has 11 positive samples, but they come from 9 subjects, under the
-  floor of 10.
+  next-smallest cell is hidden with it. That removes `90+` (82 subjects) and `female` (772 subjects).
+- **Small outcomes (3).** Positives and prevalence need 20 subjects with a positive sample and 20 with a
+  negative one. `held_out` (9 subjects with a positive sample), `tuning` (17) and every age bin under 60
+  (at most 17) fall short, so among the splits only `train` reports its outcome. This is the main cost of
+  the protections on a cohort of this size: with a 7% outcome, a cell needs roughly 300 subjects before
+  its prevalence can be shown.
 - **Tails (6).** p1 and p99 need 20 observations beyond them on each side, which 2,206 samples do not give.
 
 With the floors off, every cell reports its outcome, whether that is 0, 1 or anything between: the one
@@ -175,17 +182,17 @@ for cohort files:
 dataset version adds files instead of overwriting them:
 
 ```bash
-extract_ACES_cohort_stats labels/ meds/ --output-root cohort_stats \
+extract_MEDS_cohort_stats labels/ meds/ --output-root cohort_stats \
 	--task-config tasks/mortality/in_icu/first_24h.yaml --task-name mortality/in_icu/first_24h
 ```
 
-`check_ACES_cohort_stats` then compares each file's recorded task digest with the task YAML in the
+`check_MEDS_cohort_stats` then compares each file's recorded task digest with the task YAML in the
 repository. It reads no data, so it can run in public CI and flag the files someone with data access
 needs to regenerate after a task is edited:
 
 ```yaml
   - name: Cohort stats are up to date with the task definitions
-    run: uvx --from aces_cohort_stats check_ACES_cohort_stats cohort_stats --tasks-dir src/MEDS_DEV/tasks
+    run: uvx --from meds_cohort_stats check_MEDS_cohort_stats cohort_stats --tasks-dir src/MEDS_DEV/tasks
 ```
 
 ## Status
